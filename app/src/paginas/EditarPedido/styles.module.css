@@ -192,6 +192,30 @@
   border-color: var(--blue-mid);
 }
 
+.badgeGreen {
+  background: var(--green-light);
+  color: var(--green);
+  border-color: var(--green-mid);
+}
+
+.badgeYellow {
+  background: var(--orange-light);
+  color: #d97706;
+  border-color: #fde68a;
+}
+
+.badgePurple {
+  background: var(--purple-light);
+  color: var(--purple);
+  border-color: var(--purple-mid);
+}
+
+.badgeRed {
+  background: var(--red-light);
+  color: var(--red);
+  border-color: var(--red-mid);
+}
+
 /* Filtro / label */
 
 .filtroGrupo {
@@ -815,3 +839,245 @@
     grid-column: 1;
   }
 }
+
+/* ─── Banner de Bloqueio de Edição ─────────────────────────────────────── */
+
+.bannerBloqueioEdicao {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #fff9db;
+  border: 1.5px solid #ffe066;
+  border-radius: var(--radius);
+  color: #8f5b00;
+  font-size: 13px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.bannerBloqueioEdicao strong {
+  display: block;
+  font-weight: 700;
+  color: #744210;
+  margin-bottom: 2px;
+}
+
+.bannerBloqueioEdicao p {
+  margin: 0;
+  color: #8f5b00;
+  font-weight: 500;
+}
+
+/* ─── Card Admin de Gerenciamento de Status ───────────────────────────── */
+
+.cardAdminStatus {
+  background: #ffffff;
+  border: 1.5px solid #d0ebff;
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  box-shadow: 0 4px 16px rgba(25, 113, 194, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cardAdminStatus::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 5px;
+  background: linear-gradient(180deg, #1971c2, #339af0);
+}
+
+.adminHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.adminHeaderTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.adminIcon {
+  color: #1971c2;
+  flex-shrink: 0;
+}
+
+.adminTitulo {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gray-900);
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adminSubtitulo {
+  font-size: 12px;
+  color: var(--gray-700);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btnAtualizarStatus {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background: #f1f3f5;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #495057;
+  transition: all 0.2s ease;
+}
+
+.btnAtualizarStatus:hover:not(:disabled) {
+  background: #e7f5ff;
+  border-color: #a5d8ff;
+  color: #1971c2;
+}
+
+.btnAtualizarStatus:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.iconeGirando {
+  animation: girar 1s linear infinite;
+}
+
+@keyframes girar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.adminCorpo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adminAcoesGrid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btnAcaoStatus {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.btnAcaoStatus:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.btnCarregar {
+  background: #e7f5ff;
+  color: #1971c2;
+  border: 1.5px solid #a5d8ff;
+}
+
+.btnCarregar:hover:not(:disabled) {
+  background: #1971c2;
+  color: #ffffff;
+  border-color: #1971c2;
+  transform: translateY(-1px);
+}
+
+.btnEntregar {
+  background: #ebfbee;
+  color: #2b8a3e;
+  border: 1.5px solid #b2f2bb;
+}
+
+.btnEntregar:hover:not(:disabled) {
+  background: #2f9e44;
+  color: #ffffff;
+  border-color: #2f9e44;
+  transform: translateY(-1px);
+}
+
+.btnDevolver {
+  background: #f3f0ff;
+  color: #6741d9;
+  border: 1.5px solid #d0bfff;
+}
+
+.btnDevolver:hover:not(:disabled) {
+  background: #7048e8;
+  color: #ffffff;
+  border-color: #7048e8;
+  transform: translateY(-1px);
+}
+
+.btnCancelar {
+  background: #fff5f5;
+  color: #e03131;
+  border: 1.5px solid #ffc9c9;
+}
+
+.btnCancelar:hover:not(:disabled) {
+  background: #c92a2a;
+  color: #ffffff;
+  border-color: #c92a2a;
+  transform: translateY(-1px);
+}
+
+.adminStatusMensagemInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #f8f9fa;
+  border-left: 3px solid #1971c2;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #343a40;
+}
+
+.adminStatusMensagemAlerta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #fff5f5;
+  border-left: 3px solid #e03131;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #495057;
+}
+

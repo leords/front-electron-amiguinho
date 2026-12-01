@@ -1,0 +1,351 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: var(--gray-100);
+}
+
+.principal {
+  flex: 1;
+  padding: 24px 32px;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.cabecalhoPage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  gap: 16px;
+}
+
+.tituloSection {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.iconeWrapper {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background-color: var(--blue-light);
+  color: var(--blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pageSubtitulo {
+  font-size: 13px;
+  color: var(--gray-500);
+  margin: 0;
+  font-weight: 500;
+}
+
+.pageTitulo {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--gray-900);
+  margin: 0;
+}
+
+.acoesCabecalho {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.botaoVoltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background: var(--white);
+  border: 1.5px solid var(--gray-300);
+  color: var(--gray-700);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.botaoVoltar:hover {
+  background: var(--gray-100);
+  border-color: #adb5bd;
+  color: var(--gray-900);
+}
+
+/* GRID DOS 8 RELATÓRIOS */
+.gridCardsRelatorios {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.cardRelatorio {
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cardRelatorio:hover {
+  border-color: var(--blue);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
+}
+
+.cardRelatorioAtivo {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  box-shadow: 0 0 0 2px rgba(25, 113, 194, 0.2);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cardIcone {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.cardTitulo {
+  font-size: 13.5px;
+  color: var(--gray-900);
+  line-height: 1.3;
+}
+
+.cardDescricao {
+  font-size: 11.5px;
+  color: var(--gray-500);
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* PAINEL DE FILTROS */
+.painelFiltros {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 24px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 24px;
+}
+
+.painelHeader {
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+
+.painelTitulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gray-900);
+}
+
+.painelTitulo h3 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.filtrosForm {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+}
+
+.campo label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
+.input,
+.select {
+  padding: 9px 12px;
+  border: 1.5px solid var(--gray-300);
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--gray-900);
+  background: var(--white);
+  outline: none;
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--blue);
+}
+
+.botoesAcao {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.botaoVisualizar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--blue);
+  color: var(--white);
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+
+.botaoVisualizar:hover {
+  opacity: 0.9;
+}
+
+.botaoExportarCsv {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--green);
+  color: var(--white);
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+
+.botaoExportarCsv:hover {
+  opacity: 0.9;
+}
+
+.botaoVisualizar:disabled,
+.botaoExportarCsv:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* TABELA DE PRÉ-VISUALIZAÇÃO */
+.tabelaWrapper {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.tabelaHeaderInfo {
+  padding: 12px 18px;
+  background: var(--gray-100);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tabelaHeaderInfo strong {
+  font-size: 13px;
+  color: var(--gray-900);
+}
+
+.tabelaHeaderInfo small {
+  color: var(--gray-500);
+  font-size: 12px;
+}
+
+.tabelaScroll {
+  overflow-x: auto;
+  max-height: 500px;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.tabela th {
+  background: #f1f3f5;
+  padding: 11px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gray-700);
+  border-bottom: 1px solid var(--border);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.tabela td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--gray-900);
+  white-space: nowrap;
+}
+
+.tabela tbody tr:hover {
+  background-color: #fafbfc;
+}
+
+.estadoVazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 50px 20px;
+  color: var(--gray-500);
+  gap: 10px;
+}
+
+.girando {
+  animation: girar 1s linear infinite;
+}
+
+@keyframes girar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

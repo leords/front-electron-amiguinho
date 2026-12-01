@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   ArrowLeft,
   Receipt,
@@ -13,6 +13,12 @@ import {
   ShoppingCart,
   CurrencyDollar,
   Hash,
+  ShieldCheck,
+  Truck,
+  ArrowCounterClockwise,
+  XCircle,
+  ArrowsClockwise,
+  Info,
 } from "@phosphor-icons/react";
 import Select from "react-select";
 import styles from "./styles.module.css";
@@ -29,14 +35,65 @@ import { ToastRadix } from "../../componentes/ui/notificacao/notificacao";
 import { AlertaRadix } from "../../componentes/ui/alerta/alerta";
 import { useFormaPagamentoExterna } from "../../hooks/useFormaPagamentoExterna";
 import { EnviarEdicaoPedidoBalcao } from "../../operadores/API/pedido/editarPedidoBalcao";
+import { usarAuth } from "../../componentes/Context/authContext";
+import { carregarPedidoDelivery } from "../../operadores/API/pedido/carregarPedidoDelivery";
+import { finalizarPedidoDelivery } from "../../operadores/API/pedido/finalizarPedidoDelivery";
+import { buscarStatusPedido } from "../../operadores/API/pedido/statusPedido";
+import { entregarPedidoExterno } from "../../operadores/API/pedido/entregarPedidoExterno";
+import { devolverPedidoExterno } from "../../operadores/API/pedido/devolverPedidoExterno";
+import { CancelarPedido } from "../../operadores/API/pedido/cancelarPedido";
+
+// Coordenadas padrão da sede da Distribuidora Amigão para auditoria GPS de entrega no desktop
+const COORDENADAS_PADRAO_EMPRESA = {
+  lat: -26.1775,
+  long: -50.39,
+  precisao: 10.0,
+};
 
 export default function EditarPedido() {
   const { state } = useLocation();
   const navegar = useNavigate();
 
+  // Se a rota for aberta sem state, exibe aviso amigável
+  if (!state) {
+    return (
+      <div className={styles.container}>
+        <Cabecalho />
+        <main className={styles.principal}>
+          <div className={styles.cabecalhoPage}>
+            <button className={styles.botaoVoltar} onClick={() => navegar(-1)}>
+              <ArrowLeft size={15} weight="bold" />
+              Voltar
+            </button>
+          </div>
+          <div className={styles.card}>
+            <p style={{ textAlign: "center", color: "var(--gray-500)", padding: "24px 0" }}>
+              Nenhum pedido foi selecionado para edição.
+            </p>
+          </div>
+        </main>
+        <Rodape />
+      </div>
+    );
+  }
+
+  // Identificação do Usuário e Nível de Acesso
+  const { usuario } = usarAuth();
+  const ehAdmin = (usuario?.nivelAcesso || "").toUpperCase() === "ADMIN";
+
   // Setor do pedido: BALCAO = precoUndVenda | EXTERNO / DELIVERY = precoVenda
-  const ehBalcao =
-    (state?.tipo || state?.setor || "").toLowerCase() === "balcao";
+  const setorPedido = (state?.tipo || state?.setor || "").toLowerCase();
+  const ehBalcao = setorPedido === "balcao";
+  const ehDelivery = setorPedido === "delivery";
+  const ehExterno = setorPedido === "externo";
+
+  // Estados de Status e Permissões em Tempo Real
+  const [statusAtual, setStatusAtual] = useState(state?.status || "pendente");
+  const [podeEditarItens, setPodeEditarItens] = useState(true);
+  const [motivoBloqueio, setMotivoBloqueio] = useState(null);
+  const [cargaId, setCargaId] = useState(state?.cargaId || null);
+  const [carregandoStatus, setCarregandoStatus] = useState(false);
+  const [executandoAcao, setExecutandoAcao] = useState(false);
 
   const obterPrecoProduto = (prod) => {
     if (!prod) return 0;
@@ -218,8 +275,150 @@ export default function EditarPedido() {
     setNovaQuantidade(1);
   };
 
+  // Sincronização em tempo real de status do pedido
+  const carregarStatusEmTempoReal = useCallback(async () => {
+    if (!state?.uuid || !setorPedido) return;
+    setCarregandoStatus(true);
+    try {
+      const info = await buscarStatusPedido(setorPedido, state.uuid);
+      if (info) {
+        if (info.status) setStatusAtual(info.status);
+        setPodeEditarItens(info.podeEditar !== false);
+        setMotivoBloqueio(info.motivoBloqueio || null);
+        if (info.cargaId !== undefined) setCargaId(info.cargaId);
+      }
+    } catch (err) {
+      console.warn("Aviso ao buscar status do pedido:", err.message);
+    } finally {
+      setCarregandoStatus(false);
+    }
+  }, [setorPedido, state?.uuid]);
+
+  useEffect(() => {
+    carregarStatusEmTempoReal();
+  }, [carregarStatusEmTempoReal]);
+
+  const obterBadgeStatus = (status) => {
+    const s = String(status || "").toLowerCase();
+    if (s === "entregue") return styles.badgeGreen;
+    if (s === "carregado") return styles.badgeBlue;
+    if (s === "cancelado") return styles.badgeRed;
+    if (s === "devolvido") return styles.badgePurple;
+    return styles.badgeYellow;
+  };
+
+  // Despachar / carregar pedido delivery (pendente -> carregado)
+  const tratarCarregarDelivery = async () => {
+    setExecutandoAcao(true);
+    try {
+      await carregarPedidoDelivery(state.uuid);
+      setStatusAtual("carregado");
+      setMensagem("Pedido delivery despachado/carregado com sucesso!");
+      await carregarStatusEmTempoReal();
+    } catch (error) {
+      setMensagem(error.message || "Erro ao carregar pedido delivery");
+    } finally {
+      setExecutandoAcao(false);
+    }
+  };
+
+  // Finalizar entrega delivery (carregado -> entregue)
+  const tratarFinalizarDelivery = async () => {
+    setExecutandoAcao(true);
+    try {
+      await finalizarPedidoDelivery(state.uuid, {
+        lat: COORDENADAS_PADRAO_EMPRESA.lat,
+        long: COORDENADAS_PADRAO_EMPRESA.long,
+        precisao: COORDENADAS_PADRAO_EMPRESA.precisao,
+        formaPagamentoId: formaPagamento,
+      });
+      setStatusAtual("entregue");
+      setMensagem("Pedido delivery finalizado como entregue com sucesso!");
+      await carregarStatusEmTempoReal();
+    } catch (error) {
+      setMensagem(error.message || "Erro ao finalizar pedido delivery");
+    } finally {
+      setExecutandoAcao(false);
+    }
+  };
+
+  // Confirmar entrega externo (carregado -> entregue)
+  const tratarEntregarExterno = async () => {
+    setExecutandoAcao(true);
+    try {
+      await entregarPedidoExterno(state.id || state.uuid, {
+        latitude: COORDENADAS_PADRAO_EMPRESA.lat,
+        longitude: COORDENADAS_PADRAO_EMPRESA.long,
+        precisao: COORDENADAS_PADRAO_EMPRESA.precisao,
+        dataHora: new Date().toISOString(),
+        atualizarGpsCliente: false,
+      });
+      setStatusAtual("entregue");
+      setMensagem("Pedido externo confirmado como entregue no estabelecimento!");
+      await carregarStatusEmTempoReal();
+    } catch (error) {
+      setMensagem(error.message || "Erro ao marcar pedido externo como entregue");
+    } finally {
+      setExecutandoAcao(false);
+    }
+  };
+
+  // Registrar devolução externo (carregado -> devolvido)
+  const tratarDevolverExterno = async () => {
+    setExecutandoAcao(true);
+    try {
+      await devolverPedidoExterno(state.id || state.uuid);
+      setStatusAtual("devolvido");
+      setMensagem(
+        "Pedido externo registrado como devolvido. Estoque estornado e pendências canceladas!"
+      );
+      await carregarStatusEmTempoReal();
+    } catch (error) {
+      setMensagem(error.message || "Erro ao devolver pedido externo");
+    } finally {
+      setExecutandoAcao(false);
+    }
+  };
+
+  // Cancelar pedido (Delivery ou Externo)
+  const tratarCancelarPedido = async () => {
+    setExecutandoAcao(true);
+    try {
+      await CancelarPedido(setorPedido, state.uuid);
+      setStatusAtual("cancelado");
+      setMensagem("Pedido cancelado com sucesso e itens estornados ao estoque!");
+      await carregarStatusEmTempoReal();
+    } catch (error) {
+      setMensagem(error.message || "Erro ao cancelar pedido");
+    } finally {
+      setExecutandoAcao(false);
+    }
+  };
+
+  // Retorna para a página de reimpressão com o estado atualizado do pedido
+  const tratarVoltar = () => {
+    navegar("/reimprimir", {
+      state: {
+        ...state,
+        status: statusAtual,
+        cargaId: cargaId !== undefined ? cargaId : state?.cargaId,
+        itens: itens,
+        total: valorTotal ?? state?.total,
+        formaPagamento: formaPagamento,
+        recarregar: true,
+      },
+      replace: true,
+    });
+  };
+
   // Envia a edição quando é DELIVERY ou EXTERNO
   const enviarEdicao = async () => {
+    if (!podeEditarItens) {
+      setMensagem(
+        motivoBloqueio || "Este pedido não pode ser editado devido ao seu status atual."
+      );
+      return;
+    }
     console.log("Enviando Edição Delivery");
     try {
       if (itens.length === 0) {
@@ -243,9 +442,8 @@ export default function EditarPedido() {
         payload,
       );
 
-      setMensagem(retorno.mensagem); // Testar caso de pedido com pagamentos multiplos.
-
-      navegar("/pedidos");
+      setMensagem(retorno.mensagem);
+      tratarVoltar();
     } catch (error) {
       setMensagem(error.message);
       console.log(error);
@@ -288,8 +486,7 @@ export default function EditarPedido() {
       );
 
       setMensagem(retorno.mensagem);
-
-      navegar("/pedidos");
+      tratarVoltar();
     } catch (error) {
       setMensagem(error.message);
       console.log(error);
@@ -358,14 +555,313 @@ export default function EditarPedido() {
           {/* BOTÃO VOLTAR */}
           <button
             className={styles.botaoVoltar}
-            onClick={() => {
-              navegar(-1);
-            }}
+            onClick={tratarVoltar}
           >
             <ArrowLeft size={15} weight="bold" />
             Voltar
           </button>
         </div>
+
+        {/* BANNER DE BLOQUEIO DE EDIÇÃO QUANDO O STATUS IMPEDIR ALTERAÇÕES */}
+        {motivoBloqueio && (
+          <div className={styles.bannerBloqueioEdicao}>
+            <Warning size={20} weight="fill" />
+            <div>
+              <strong>Edição de itens e pagamento bloqueada:</strong>
+              <p>{motivoBloqueio}</p>
+            </div>
+          </div>
+        )}
+
+        {/* CONTROLE ADMINISTRATIVO DE STATUS (ADMIN) */}
+        {ehAdmin && !ehBalcao && (
+          <div className={`${styles.cardAdminStatus} ${styles.fadeUp}`}>
+            <div className={styles.adminHeader}>
+              <div className={styles.adminHeaderTitle}>
+                <ShieldCheck size={24} weight="fill" className={styles.adminIcon} />
+                <div>
+                  <h3 className={styles.adminTitulo}>
+                    Gerenciamento de Status (Administrador)
+                  </h3>
+                  <div className={styles.adminSubtitulo}>
+                    <span>
+                      Setor: <strong>{setorPedido.toUpperCase()}</strong>
+                    </span>
+                    <span>·</span>
+                    <span>Status atual:</span>
+                    <span
+                      className={`${styles.badge} ${obterBadgeStatus(statusAtual)}`}
+                    >
+                      {statusAtual.toUpperCase()}
+                    </span>
+                    {cargaId && <span>· Vinculado à Carga #{cargaId}</span>}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className={styles.btnAtualizarStatus}
+                onClick={carregarStatusEmTempoReal}
+                disabled={carregandoStatus || executandoAcao}
+                title="Sincronizar status com o servidor"
+              >
+                <ArrowsClockwise
+                  size={15}
+                  weight="bold"
+                  className={carregandoStatus ? styles.iconeGirando : ""}
+                />
+                <span>{carregandoStatus ? "Consultando..." : "Sincronizar"}</span>
+              </button>
+            </div>
+
+            <div className={styles.adminCorpo}>
+              {/* SETOR DELIVERY */}
+              {ehDelivery && (
+                <div className={styles.adminAcoesGrid}>
+                  {statusAtual === "pendente" && (
+                    <>
+                      <AlertaRadix
+                        titulo="Despachar Pedido Delivery"
+                        descricao="Confirmar que o entregador carregou este pedido para entrega? O status passará para 'carregado'."
+                        confirmarTexto="Sim, despachar"
+                        cancelarTexto="Cancelar"
+                        tratar={tratarCarregarDelivery}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnCarregar}`}
+                            disabled={executandoAcao}
+                          >
+                            <Truck size={16} weight="bold" />
+                            <span>Despachar / Carregar</span>
+                          </button>
+                        }
+                      />
+
+                      <AlertaRadix
+                        titulo="Confirmar Entrega Delivery"
+                        descricao="Deseja registrar este pedido delivery como ENTREGUE? Se o pagamento for Boleto, o registro em contas será gerado automaticamente."
+                        confirmarTexto="Confirmar entrega"
+                        cancelarTexto="Voltar"
+                        tratar={tratarFinalizarDelivery}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnEntregar}`}
+                            disabled={executandoAcao}
+                          >
+                            <CheckCircle size={16} weight="bold" />
+                            <span>Finalizar Entrega</span>
+                          </button>
+                        }
+                      />
+
+                      <AlertaRadix
+                        titulo="Cancelar Pedido Delivery"
+                        descricao="Tem certeza de que deseja cancelar este pedido delivery? Os produtos serão estornados automaticamente ao estoque do depósito."
+                        confirmarTexto="Sim, cancelar pedido"
+                        cancelarTexto="Voltar"
+                        tratar={tratarCancelarPedido}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnCancelar}`}
+                            disabled={executandoAcao}
+                          >
+                            <XCircle size={16} weight="bold" />
+                            <span>Cancelar Pedido</span>
+                          </button>
+                        }
+                      />
+                    </>
+                  )}
+
+                  {statusAtual === "carregado" && (
+                    <>
+                      <AlertaRadix
+                        titulo="Confirmar Entrega Delivery"
+                        descricao="Deseja finalizar este pedido delivery como ENTREGUE? Se o pagamento for Boleto, o faturamento financeiro será registrado automaticamente."
+                        confirmarTexto="Confirmar entrega"
+                        cancelarTexto="Voltar"
+                        tratar={tratarFinalizarDelivery}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnEntregar}`}
+                            disabled={executandoAcao}
+                          >
+                            <CheckCircle size={16} weight="bold" />
+                            <span>Confirmar Entrega</span>
+                          </button>
+                        }
+                      />
+
+                      <AlertaRadix
+                        titulo="Cancelar Pedido Delivery"
+                        descricao="Tem certeza de que deseja cancelar este pedido? Os produtos serão estornados automaticamente ao estoque do depósito."
+                        confirmarTexto="Sim, cancelar pedido"
+                        cancelarTexto="Voltar"
+                        tratar={tratarCancelarPedido}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnCancelar}`}
+                            disabled={executandoAcao}
+                          >
+                            <XCircle size={16} weight="bold" />
+                            <span>Cancelar Pedido</span>
+                          </button>
+                        }
+                      />
+                    </>
+                  )}
+
+                  {statusAtual === "entregue" && (
+                    <div className={styles.adminStatusMensagemInfo}>
+                      <CheckCircle size={18} weight="fill" color="var(--green)" />
+                      <span>
+                        Pedido delivery já foi finalizado e entregue ao cliente.
+                      </span>
+                    </div>
+                  )}
+
+                  {statusAtual === "cancelado" && (
+                    <div className={styles.adminStatusMensagemAlerta}>
+                      <XCircle size={18} weight="fill" color="var(--red)" />
+                      <span>
+                        Pedido cancelado. Os produtos foram estornados ao estoque.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* SETOR EXTERNO */}
+              {ehExterno && (
+                <div className={styles.adminAcoesGrid}>
+                  {statusAtual === "pendente" && (
+                    <>
+                      <div className={styles.adminStatusMensagemInfo}>
+                        <Info size={18} weight="fill" color="var(--blue)" />
+                        <span>
+                          Pedido externo aguardando expedição. Para marcá-lo como
+                          "carregado", vincule-o a uma Carga no módulo de
+                          Logística.
+                        </span>
+                      </div>
+
+                      <AlertaRadix
+                        titulo="Cancelar Pedido Externo"
+                        descricao="Tem certeza de que deseja cancelar este pedido externo? O estoque reservado será estornado."
+                        confirmarTexto="Sim, cancelar pedido"
+                        cancelarTexto="Voltar"
+                        tratar={tratarCancelarPedido}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnCancelar}`}
+                            disabled={executandoAcao}
+                          >
+                            <XCircle size={16} weight="bold" />
+                            <span>Cancelar Pedido</span>
+                          </button>
+                        }
+                      />
+                    </>
+                  )}
+
+                  {statusAtual === "carregado" && (
+                    <>
+                      <AlertaRadix
+                        titulo="Confirmar Entrega no Ponto de Venda"
+                        descricao="Confirmar que o estabelecimento/cliente externo recebeu a mercadoria com sucesso?"
+                        confirmarTexto="Confirmar entrega"
+                        cancelarTexto="Voltar"
+                        tratar={tratarEntregarExterno}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnEntregar}`}
+                            disabled={executandoAcao}
+                          >
+                            <CheckCircle size={16} weight="bold" />
+                            <span>Confirmar Entrega</span>
+                          </button>
+                        }
+                      />
+
+                      <AlertaRadix
+                        titulo="Registrar Devolução de Mercadoria"
+                        descricao="O cliente recusou ou não pôde receber a mercadoria? Esta ação marcará o pedido como DEVOLVIDO, estornará os produtos no depósito e cancelará pendências (vales) vinculadas."
+                        confirmarTexto="Sim, registrar devolução"
+                        cancelarTexto="Voltar"
+                        tratar={tratarDevolverExterno}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnDevolver}`}
+                            disabled={executandoAcao}
+                          >
+                            <ArrowCounterClockwise size={16} weight="bold" />
+                            <span>Registrar Devolução</span>
+                          </button>
+                        }
+                      />
+
+                      <AlertaRadix
+                        titulo="Cancelar Pedido Externo"
+                        descricao="Tem certeza de que deseja cancelar este pedido? O estoque será estornado."
+                        confirmarTexto="Sim, cancelar pedido"
+                        cancelarTexto="Voltar"
+                        tratar={tratarCancelarPedido}
+                        trigger={
+                          <button
+                            type="button"
+                            className={`${styles.btnAcaoStatus} ${styles.btnCancelar}`}
+                            disabled={executandoAcao}
+                          >
+                            <XCircle size={16} weight="bold" />
+                            <span>Cancelar Pedido</span>
+                          </button>
+                        }
+                      />
+                    </>
+                  )}
+
+                  {statusAtual === "entregue" && (
+                    <div className={styles.adminStatusMensagemInfo}>
+                      <CheckCircle size={18} weight="fill" color="var(--green)" />
+                      <span>
+                        Pedido externo entregue no estabelecimento com sucesso.
+                      </span>
+                    </div>
+                  )}
+
+                  {statusAtual === "devolvido" && (
+                    <div className={styles.adminStatusMensagemAlerta}>
+                      <ArrowCounterClockwise
+                        size={18}
+                        weight="fill"
+                        color="var(--purple)"
+                      />
+                      <span>
+                        Pedido devolvido. Estoque estornado no armazém e vales cancelados.
+                      </span>
+                    </div>
+                  )}
+
+                  {statusAtual === "cancelado" && (
+                    <div className={styles.adminStatusMensagemAlerta}>
+                      <XCircle size={18} weight="fill" color="var(--red)" />
+                      <span>Pedido cancelado. Produtos estornados ao estoque.</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* INFORMAÇÕES DO PEDIDO */}
         <div className={`${styles.card} ${styles.fadeUp}`}>
@@ -379,7 +875,7 @@ export default function EditarPedido() {
               />
               <h2>Informações do Pedido</h2>
             </div>
-            <span className={styles.badge}>{state.tipo.toUpperCase()}</span>
+            <span className={styles.badge}>{setorPedido.toUpperCase()}</span>
           </div>
 
           {/* INFORMATIVO */}
@@ -404,10 +900,18 @@ export default function EditarPedido() {
             </div>
             <div className={styles.infoItem}>
               <span className={styles.infoLabel}>Status</span>
-              <span className={`${styles.badge} ${styles.badgeBlue}`}>
-                {state.status}
+              <span
+                className={`${styles.badge} ${obterBadgeStatus(statusAtual)}`}
+              >
+                {statusAtual}
               </span>
             </div>
+            {cargaId && (
+              <div className={styles.infoItem}>
+                <span className={styles.infoLabel}>Carga</span>
+                <span className={styles.infoValor}>#{cargaId}</span>
+              </div>
+            )}
             <div className={styles.infoItem}>
               <span className={styles.infoLabel}>Total</span>
               <span className={styles.infoValor}>
@@ -560,6 +1064,7 @@ export default function EditarPedido() {
               </label>
               <select
                 value={formaPagamento}
+                disabled={!podeEditarItens}
                 onChange={(e) => {
                   const id = Number(e.target.value);
                   setFormaPagamento(id);
@@ -616,6 +1121,7 @@ export default function EditarPedido() {
                       type="number"
                       className={styles.input}
                       value={it.quantidade ?? ""}
+                      disabled={!podeEditarItens}
                       onChange={(e) =>
                         atualizarQuantidade(it._key, e.target.value)
                       }
@@ -639,6 +1145,7 @@ export default function EditarPedido() {
                     <button
                       className={styles.btnRemover}
                       onClick={() => removerItem(it._key)}
+                      disabled={!podeEditarItens}
                       title="Remover item"
                     >
                       <Trash size={15} weight="fill" />
@@ -675,6 +1182,7 @@ export default function EditarPedido() {
                 <Select
                   classNamePrefix="custom"
                   options={options}
+                  isDisabled={!podeEditarItens}
                   value={
                     options.find(
                       (opt) => opt.value === produtoSelecionado?.id,
@@ -701,6 +1209,7 @@ export default function EditarPedido() {
                   type="number"
                   className={styles.input}
                   value={novaQuantidade}
+                  disabled={!podeEditarItens}
                   min={1}
                   onChange={(e) => setNovaQuantidade(e.target.value)}
                 />
@@ -760,6 +1269,7 @@ export default function EditarPedido() {
                 className={styles.botaoSalvarNovoItem}
                 onClick={adicionarItem}
                 disabled={
+                  !podeEditarItens ||
                   !produtoSelecionado ||
                   obterPrecoProduto(produtoSelecionado) <= 0
                 }
@@ -786,9 +1296,7 @@ export default function EditarPedido() {
             {/* CANCELAR */}
             <button
               className={styles.botaoCancelar}
-              onClick={() => {
-                navegar(-1);
-              }}
+              onClick={tratarVoltar}
             >
               <ArrowLeft size={15} weight="bold" />
               Cancelar
@@ -805,7 +1313,7 @@ export default function EditarPedido() {
               trigger={
                 <button
                   className={styles.botaoPrincipal}
-                  disabled={pagamentoDivergente}
+                  disabled={pagamentoDivergente || !podeEditarItens || executandoAcao}
                 >
                   <CheckCircle size={16} weight="fill" />
                   Salvar Alterações

@@ -359,6 +359,10 @@ export function gerarComprovanteFechamentoCargaHTML(dados) {
       <strong>${formatarMoeda(totais.chequeFinal != null ? totais.chequeFinal : (totais.cheque || 0))}</strong>
     </div>
     <div class="resumo-linha">
+      <span>Boletos Faturados:</span>
+      <strong>${formatarMoeda(totais.boletoFinal != null ? totais.boletoFinal : (totais.boleto || 0))}</strong>
+    </div>
+    <div class="resumo-linha">
       <span>Vales / Pendências:</span>
       <strong>${formatarMoeda(totais.valeFinal != null ? totais.valeFinal : (totais.vale || 0))}</strong>
     </div>

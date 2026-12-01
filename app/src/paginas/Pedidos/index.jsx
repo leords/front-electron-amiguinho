@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import styles from "./styles.module.css";
 import Cabecalho from "../../componentes/Cabecalho/index.jsx";
 import Rodape from "../../componentes/Rodape/index.jsx";
@@ -13,12 +13,14 @@ import {
   FunnelIcon,
   XCircleIcon,
   FileXls,
+  ArrowLeft,
+  ArrowClockwise,
 } from "@phosphor-icons/react";
 import { buscarPedido } from "../../operadores/API/pedido/buscarPedido.js";
 import { useFormaPagamentoExterna } from "../../hooks/useFormaPagamentoExterna";
 import { LerClienteDelivery } from "../../operadores/API/cliente/lerClienteDelivery.js";
 import { LerClienteExterno } from "../../operadores/API/cliente/lerClienteExterno.js";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { usarToast } from "../../componentes/Context/toastContext";
 import { ToastRadix } from "../../componentes/ui/notificacao/notificacao";
 import { LerUsuario } from "../../operadores/API/usuario/lerUsuario";
@@ -58,6 +60,7 @@ const pedidoTemMaquininha = (p) => {
 };
 
 export default function Pedidos() {
+  const navegar = useNavigate();
   // Estados
   const [carregando, setCarregando] = useState(false);
   const [pedidosFiltrados, setPedidosFiltrados] = useState([]);
@@ -187,48 +190,48 @@ export default function Pedidos() {
   }, []);
 
   // Filtra pedidos conforme o filtro.
-  useEffect(() => {
+  const filtrarPedidos = useCallback(async () => {
     if (!dataInicio || !dataFim) return;
 
-    const filtrarPedidos = async () => {
-      setCarregando(true);
-      try {
-        const isMaquininha = formaPagamento === "maquininha";
+    setCarregando(true);
+    try {
+      const isMaquininha = formaPagamento === "maquininha";
 
-        const resultado = await buscarPedido({
-          setor,
-          vendedor: vendedorSelecionado,
-          //cliente: cliente?.value ?? "",
-          dataInicio,
-          dataFim,
-          formaPagamentoId: isMaquininha ? undefined : formaPagamento,
-          status: statusSelecionado,
-        });
+      const resultado = await buscarPedido({
+        setor,
+        vendedor: vendedorSelecionado,
+        //cliente: cliente?.value ?? "",
+        dataInicio,
+        dataFim,
+        formaPagamentoId: isMaquininha ? undefined : formaPagamento,
+        status: statusSelecionado,
+      });
 
-        if (isMaquininha) {
-          const pedidosMaquininha = (resultado || []).filter(pedidoTemMaquininha);
-          setPedidosFiltrados(pedidosMaquininha);
-        } else {
-          setPedidosFiltrados(resultado || []);
-        }
-      } catch (error) {
-        console.error("Erro ao filtrar pedidos:", error);
-        alert("Erro ao buscar pedidos. Tente novamente.");
-      } finally {
-        setCarregando(false);
+      if (isMaquininha) {
+        const pedidosMaquininha = (resultado || []).filter(pedidoTemMaquininha);
+        setPedidosFiltrados(pedidosMaquininha);
+      } else {
+        setPedidosFiltrados(resultado || []);
       }
-    };
-
-    filtrarPedidos();
+    } catch (error) {
+      console.error("Erro ao filtrar pedidos:", error);
+      setMensagem(error.message || "Erro ao buscar pedidos. Tente novamente.");
+    } finally {
+      setCarregando(false);
+    }
   }, [
     dataInicio,
     dataFim,
     formaPagamento,
     setor,
-    cliente,
     statusSelecionado,
     vendedorSelecionado,
+    setMensagem,
   ]);
+
+  useEffect(() => {
+    filtrarPedidos();
+  }, [filtrarPedidos]);
 
   // Filtra clientes se não for balcao.
   useEffect(() => {
@@ -302,6 +305,15 @@ export default function Pedidos() {
         {/* Cabeçalho da página */}
         <div className={styles.cabecalhoPage}>
           <div className={styles.tituloSection}>
+            <button
+              type="button"
+              className={styles.botaoVoltar}
+              onClick={() => navegar("/menu")}
+              title="Voltar para o Menu Principal"
+            >
+              <ArrowLeft size={16} weight="bold" />
+              <span>Voltar</span>
+            </button>
             <div className={styles.iconeWrapper}>
               <NotepadIcon size={24} weight="fill" />
             </div>
@@ -312,6 +324,21 @@ export default function Pedidos() {
           </div>
 
           <div className={styles.acoesCabecalho}>
+            <button
+              type="button"
+              className={styles.botaoRecarregar}
+              onClick={filtrarPedidos}
+              disabled={carregando}
+              title="Recarregar lista de pedidos"
+            >
+              <ArrowClockwise
+                size={16}
+                weight="bold"
+                className={carregando ? styles.iconeGirando : ""}
+              />
+              <span>{carregando ? "Recarregando..." : "Recarregar"}</span>
+            </button>
+
             <button
               type="button"
               className={styles.botaoExportarExcel}

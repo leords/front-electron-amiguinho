@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
 import { useProdutos } from "../../hooks/useProdutos";
 import { gerarCupom } from "../../utils/gerarCupom";
 import { AlertaRadix } from "../../componentes/ui/alerta/alerta";
@@ -17,17 +18,18 @@ import {
   TrashIcon,
   PencilIcon,
   ShieldIcon,
-  SpinnerIcon
+  SpinnerIcon,
+  ArrowClockwise,
 } from "@phosphor-icons/react";
 import { usarAuth } from "../../componentes/Context/authContext";
 import { CancelarPedido } from "../../operadores/API/pedido/cancelarPedido";
 import { usarToast } from "../../componentes/Context/toastContext";
 import { ToastRadix } from "../../componentes/ui/notificacao/notificacao";
-import { useState } from "react";
 import { gerarCupomDelivery } from "../../utils/gerarCupomDelivery";
 import { gerarCupomExterno } from "../../utils/gerarCupomExterno";
 import { lerPendencias } from "../../operadores/API/pendencia/lerPendencias";
 import { dataFormatada } from "../../utils/data";
+import { buscarStatusPedido } from "../../operadores/API/pedido/statusPedido";
 
 export default function Reimprimir() {
   const navegar = useNavigate();
@@ -37,12 +39,52 @@ export default function Reimprimir() {
   const { produtos } = useProdutos();
   const { usuario } = usarAuth();
   const { setMensagem } = usarToast();
-  const [ carregando, setCarregando ] = useState(false)
+  const [carregando, setCarregando] = useState(false);
+  const [recarregandoStatus, setRecarregandoStatus] = useState(false);
 
-  const cupom = state;
+  // Estado do cupom para permitir atualização reativa
+  const [cupom, setCupom] = useState(state);
 
-  // Se não houver cupom, retornar à historico.
-  if (!cupom) {
+  // Função para recarregar em tempo real o status mais recente do pedido no servidor
+  const recarregarPedido = useCallback(async () => {
+    const uuid = cupom?.uuid || state?.uuid;
+    const setor = (
+      cupom?.tipo ||
+      cupom?.setor ||
+      state?.tipo ||
+      state?.setor ||
+      ""
+    ).toLowerCase();
+
+    if (!uuid || !setor) return;
+
+    setRecarregandoStatus(true);
+    try {
+      const info = await buscarStatusPedido(setor, uuid);
+      if (info?.status) {
+        setCupom((prev) => ({
+          ...prev,
+          status: info.status,
+          cargaId: info.cargaId !== undefined ? info.cargaId : prev?.cargaId,
+        }));
+      }
+    } catch (error) {
+      console.warn("Erro ao recarregar status do pedido na reimpressão:", error);
+    } finally {
+      setRecarregandoStatus(false);
+    }
+  }, [cupom?.uuid, cupom?.tipo, cupom?.setor, state?.uuid, state?.tipo, state?.setor]);
+
+  // Sempre que a página é montada ou quando recebe novo state da rota (ao retornar de editar), atualiza e recarrega
+  useEffect(() => {
+    if (state) {
+      setCupom(state);
+    }
+    recarregarPedido();
+  }, [state, recarregarPedido]);
+
+  // Se não houver cupom, retornar ao histórico.
+  if (!cupom && !state) {
     navegar("/historico");
     return null;
   }
@@ -348,14 +390,31 @@ export default function Reimprimir() {
                   </div>
                   <div className={styles.ConteinerStatusPedido}>
                     <strong className={styles.status}>Status:</strong>
-                     <p className={`
-                      ${styles.pendente}
-                      ${cupom.status === 'cancelado' ? styles.cancelado : ''}
-                      ${cupom.status === 'carregado' ? styles.carregado : ''}
-                      ${cupom.status === 'pendente' ? styles.carregado : ''}
-                      ${cupom.status === 'entregue' ? styles.entregue : ''}
-                      ${cupom.status === 'devolvido' ? styles.devolvido : ''}
-                      `}>{cupom.status || 'pendente'}</p>
+                    <p
+                      className={`
+                        ${styles.statusBadge}
+                        ${cupom.status === "cancelado" ? styles.cancelado : ""}
+                        ${cupom.status === "carregado" ? styles.carregado : ""}
+                        ${cupom.status === "pendente" ? styles.pendente : ""}
+                        ${cupom.status === "entregue" ? styles.entregue : ""}
+                        ${cupom.status === "devolvido" ? styles.devolvido : ""}
+                      `}
+                    >
+                      {cupom.status || "pendente"}
+                    </p>
+                    <button
+                      type="button"
+                      className={styles.btnRecarregarStatus}
+                      onClick={recarregarPedido}
+                      disabled={recarregandoStatus}
+                      title="Recarregar status do pedido"
+                    >
+                      <ArrowClockwise
+                        size={13}
+                        weight="bold"
+                        className={recarregandoStatus ? styles.iconeGirando : ""}
+                      />
+                    </button>
                   </div>
                 </div>
                   <span className={styles.badge}>{listaItens.length} {listaItens.length === 1 ? "item" : "itens"}</span>

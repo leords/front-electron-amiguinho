@@ -33,6 +33,28 @@
   gap: 16px;
 }
 
+.botaoVoltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background: #ffffff;
+  border: 1.5px solid #dee2e6;
+  color: #495057;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.botaoVoltar:hover {
+  background: #f8f9fa;
+  border-color: #adb5bd;
+  color: #1a1f2e;
+}
+
 .iconeWrapper {
   width: 48px;
   height: 48px;
@@ -68,6 +90,49 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.botaoRecarregar {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background: #ffffff;
+  border: 1.5px solid #dee2e6;
+  color: #1971c2;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.botaoRecarregar:hover:not(:disabled) {
+  background: #e7f5ff;
+  border-color: #74c0fc;
+  color: #1864ab;
+  transform: translateY(-1px);
+}
+
+.botaoRecarregar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.iconeGirando {
+  animation: girar 1s linear infinite;
+}
+
+@keyframes girar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .botaoExportarExcel {

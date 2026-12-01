@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { format, parseISO } from "date-fns";
 import Cabecalho from "../../componentes/Cabecalho/index.jsx";
 import Rodape from "../../componentes/Rodape/index.jsx";
@@ -307,6 +307,221 @@ function TooltipVendasDiarias({ active, payload, label }) {
   );
 }
 
+// ── Segmentos e Vendas por Dia da Semana ──
+const MAPA_SEGMENTOS = {
+  CERVEJA: { nome: "Cerveja", cor: "#f59f00", icone: "🍺" },
+  REFRI: { nome: "Refrigerante", cor: "#e03131", icone: "🥤" },
+  AGUA: { nome: "Água", cor: "#1971c2", icone: "💧" },
+  QUENTE: { nome: "Destilados", cor: "#7950f2", icone: "🥃" },
+  ENERGETICO: { nome: "Energético", cor: "#0ca678", icone: "⚡" },
+  SUCO: { nome: "Suco", cor: "#f76707", icone: "🧃" },
+  CHOP: { nome: "Chopp", cor: "#fab005", icone: "🍻" },
+  CHOCOLEITE: { nome: "Bebidas / Lácteos", cor: "#9c36b5", icone: "🥛" },
+  ALIMENTO: { nome: "Alimentos", cor: "#d6336c", icone: "🍿" },
+  COPO: { nome: "Copos & Descartáveis", cor: "#20c997", icone: "🥤" },
+  UTENSILIOS: { nome: "Utensílios", cor: "#495057", icone: "🍴" },
+  CARVAO: { nome: "Carvão", cor: "#343a40", icone: "🔥" },
+  IMOBILIZADO: { nome: "Imobilizado", cor: "#868e96", icone: "📦" },
+  OUTROS: { nome: "Outros", cor: "#adb5bd", icone: "🏷️" },
+};
+
+const formatarSegmento = (seg) => {
+  if (!seg) return { nome: "Outros", cor: "#adb5bd", icone: "🏷️" };
+  const s = String(seg).toUpperCase().trim();
+  return (
+    MAPA_SEGMENTOS[s] || {
+      nome: s.charAt(0) + s.slice(1).toLowerCase(),
+      cor: "#868e96",
+      icone: "🏷️",
+    }
+  );
+};
+
+const processarVendasPorDiaSemana = (pedidosBrutos = [], listaProdutos = []) => {
+  const produtosMap = new Map();
+  (Array.isArray(listaProdutos) ? listaProdutos : []).forEach((p) => {
+    if (p?.id) produtosMap.set(String(p.id), p);
+  });
+
+  const dias = [
+    { index: 1, chave: "segunda", dia: "Seg", nomeCompleto: "Segunda-feira", totalVendido: 0, quantidadePedidos: 0, segmentos: {} },
+    { index: 2, chave: "terca", dia: "Ter", nomeCompleto: "Terça-feira", totalVendido: 0, quantidadePedidos: 0, segmentos: {} },
+    { index: 3, chave: "quarta", dia: "Qua", nomeCompleto: "Quarta-feira", totalVendido: 0, quantidadePedidos: 0, segmentos: {} },
+    { index: 4, chave: "quinta", dia: "Qui", nomeCompleto: "Quinta-feira", totalVendido: 0, quantidadePedidos: 0, segmentos: {} },
+    { index: 5, chave: "sexta", dia: "Sex", nomeCompleto: "Sexta-feira", totalVendido: 0, quantidadePedidos: 0, segmentos: {} },
+    { index: 6, chave: "sabado", dia: "Sáb", nomeCompleto: "Sábado", totalVendido: 0, quantidadePedidos: 0, segmentos: {} },
+    { index: 0, chave: "domingo", dia: "Dom", nomeCompleto: "Domingo", totalVendido: 0, quantidadePedidos: 0, segmentos: {} },
+  ];
+
+  const mapaPorDia = new Map(dias.map((d) => [d.index, d]));
+
+  (Array.isArray(pedidosBrutos) ? pedidosBrutos : []).forEach((p) => {
+    if (!p) return;
+    const st = String(p.status || "").toLowerCase();
+    if (st === "cancelado" || st === "devolvido" || st === "orcamento") return;
+
+    const dataPed =
+      p.criadoEm ||
+      p.createdAt ||
+      p.data ||
+      p.dataHora ||
+      p.dataCriacao ||
+      p.created_at;
+
+    const ymd = extrairDataYMD(dataPed);
+    if (!ymd) return;
+
+    const partes = ymd.split("-").map(Number);
+    if (partes.length < 3) return;
+    const [ano, mes, dia] = partes;
+    const dataObj = new Date(ano, mes - 1, dia, 12, 0, 0);
+    const diaIndex = dataObj.getDay();
+
+    const diaAlvo = mapaPorDia.get(diaIndex);
+    if (!diaAlvo) return;
+
+    const valPed = Number(p.total || p.valorTotal || 0);
+    diaAlvo.totalVendido += valPed;
+    diaAlvo.quantidadePedidos += 1;
+
+    // Segmentos dos itens vendidos
+    const itens = Array.isArray(p.itens) ? p.itens : [];
+    itens.forEach((it) => {
+      const prodId = String(it.produtoId || it.produto?.id || it.id || "");
+      const prod = produtosMap.get(prodId) || it.produto;
+      const segBruto = String(prod?.segmento || "OUTROS").toUpperCase().trim();
+      const valItem = Number(
+        it.valorTotal !== undefined
+          ? it.valorTotal
+          : Number(it.valorUnit || 0) * Number(it.quantidade || 0)
+      );
+
+      if (!diaAlvo.segmentos[segBruto]) {
+        diaAlvo.segmentos[segBruto] = { valor: 0, quantidade: 0 };
+      }
+      diaAlvo.segmentos[segBruto].valor += valItem;
+      diaAlvo.segmentos[segBruto].quantidade += Number(it.quantidade || 0);
+    });
+  });
+
+  const domingo = mapaPorDia.get(0);
+  const incluirDomingo = domingo && (domingo.totalVendido > 0 || domingo.quantidadePedidos > 0);
+
+  const listaFinal = dias
+    .filter((d) => d.index !== 0 || incluirDomingo)
+    .map((d) => {
+      const ticketMedio = d.quantidadePedidos > 0 ? d.totalVendido / d.quantidadePedidos : 0;
+      const totalValorSegmentos = Object.values(d.segmentos).reduce((acc, curr) => acc + curr.valor, 0);
+      const baseCalc = totalValorSegmentos > 0 ? totalValorSegmentos : d.totalVendido;
+
+      const segmentosArray = Object.entries(d.segmentos)
+        .map(([seg, dados]) => {
+          const info = formatarSegmento(seg);
+          const pct = baseCalc > 0 ? (dados.valor / baseCalc) * 100 : 0;
+          return {
+            chave: seg,
+            nome: info.nome,
+            cor: info.cor,
+            icone: info.icone,
+            valor: dados.valor,
+            quantidade: dados.quantidade,
+            percentual: Number(pct.toFixed(1)),
+          };
+        })
+        .sort((a, b) => b.valor - a.valor);
+
+      return {
+        ...d,
+        ticketMedio,
+        segmentos: segmentosArray,
+      };
+    });
+
+  const diaMaisVendas = [...listaFinal].sort((a, b) => b.totalVendido - a.totalVendido)[0] || null;
+  const diaMaisPedidos = [...listaFinal].sort((a, b) => b.quantidadePedidos - a.quantidadePedidos)[0] || null;
+
+  return {
+    dados: listaFinal,
+    diaMaisVendas: diaMaisVendas && diaMaisVendas.totalVendido > 0 ? diaMaisVendas : null,
+    diaMaisPedidos: diaMaisPedidos && diaMaisPedidos.quantidadePedidos > 0 ? diaMaisPedidos : null,
+    totalVendasSemana: listaFinal.reduce((acc, curr) => acc + curr.totalVendido, 0),
+    totalPedidosSemana: listaFinal.reduce((acc, curr) => acc + curr.quantidadePedidos, 0),
+  };
+};
+
+function TooltipVendasDiaSemana({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const data = payload[0]?.payload;
+  if (!data) return null;
+
+  const totalVendido = data.totalVendido || 0;
+  const quantidadePedidos = data.quantidadePedidos || 0;
+  const ticketMedio = data.ticketMedio || 0;
+  const segmentos = data.segmentos || [];
+
+  return (
+    <div className={styles.tooltipDiaSemana}>
+      <div className={styles.tooltipHeader}>
+        <span className={styles.tooltipDiaTitulo}>{data.nomeCompleto}</span>
+        <span className={styles.tooltipPedidosBadge}>{quantidadePedidos} pedidos</span>
+      </div>
+
+      <div className={styles.tooltipValoresGrid}>
+        <div>
+          <span className={styles.tooltipSubLabel}>Faturamento</span>
+          <strong className={styles.tooltipFaturamento}>{formatarMoeda(totalVendido)}</strong>
+        </div>
+        <div>
+          <span className={styles.tooltipSubLabel}>Ticket Médio</span>
+          <strong className={styles.tooltipTicket}>{formatarMoeda(ticketMedio)}</strong>
+        </div>
+      </div>
+
+      {segmentos.length > 0 && (
+        <div className={styles.tooltipSegmentosSecao}>
+          <div className={styles.tooltipSegmentosHeader}>
+            <span>Mix por Segmento</span>
+            <span className={styles.tooltipSegmentosDica}>% do dia</span>
+          </div>
+
+          <div className={styles.miniBarraEmpilhada}>
+            {segmentos.slice(0, 5).map((s) => (
+              <div
+                key={s.chave}
+                style={{
+                  width: `${Math.max(s.percentual, 3)}%`,
+                  backgroundColor: s.cor,
+                }}
+                title={`${s.nome}: ${s.percentual}%`}
+              />
+            ))}
+          </div>
+
+          <div className={styles.tooltipListaSegmentos}>
+            {segmentos.slice(0, 4).map((s) => (
+              <div key={s.chave} className={styles.tooltipItemSegmento}>
+                <div className={styles.tooltipSegmentoNomeWrapper}>
+                  <span className={styles.tooltipSegmentoIcone}>{s.icone}</span>
+                  <span className={styles.tooltipSegmentoNome}>{s.nome}</span>
+                </div>
+                <div className={styles.tooltipSegmentoValores}>
+                  <span className={styles.tooltipSegmentoPercent}>{s.percentual}%</span>
+                  <span className={styles.tooltipSegmentoValor}>({formatarMoeda(s.valor)})</span>
+                </div>
+              </div>
+            ))}
+            {segmentos.length > 4 && (
+              <p className={styles.tooltipMaisSegmentos}>
+                +{segmentos.length - 4} outros segmentos
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 
 // KPI Card
@@ -548,6 +763,12 @@ export default function Dashboard() {
   const [metricasDesconto, setMetricasDesconto] = useState(null);
   const [modalDescontosAberto, setModalDescontosAberto] = useState(false);
   const [vendasDiarias, setVendasDiarias] = useState([]);
+  const [pedidosAtuais, setPedidosAtuais] = useState([]);
+
+  // KPI & Gráfico: Vendas e Segmentos por Dia da Semana
+  const vendasDiaSemana = useMemo(() => {
+    return processarVendasPorDiaSemana(pedidosAtuais, produtos);
+  }, [pedidosAtuais, produtos]);
   const [vendasPorSetor, setVendasPorSetor] = useState([]);
   const [vendasPorFormaPagamento, setVendasPorFormaPagamento] = useState([]);
   const [intervaloTemporal, setIntervaloTemporal] = useState([]);
@@ -726,6 +947,7 @@ export default function Dashboard() {
           a.dataYMD.localeCompare(b.dataYMD)
         );
         setVendasDiarias(listaVendasDiarias);
+        setPedidosAtuais(pedidosBrutos);
         setVendasPorFormaPagamento(extrairFormasPagamento(pedidosBrutos));
 
         // 4. Intervalo Temporal consolidado com ajuste de fuso horário de Brasília (-3h)
@@ -906,6 +1128,7 @@ export default function Dashboard() {
           a.dataYMD.localeCompare(b.dataYMD)
         );
         setVendasDiarias(listaVendasDiarias);
+        setPedidosAtuais(pedidosBrutos);
         setVendasPorFormaPagamento(extrairFormasPagamento(pedidosBrutos));
 
         // Ranking de Vendedores Externos quando selecionado "todos"
@@ -1700,6 +1923,108 @@ export default function Dashboard() {
               </span>
               <span className={styles.legendaItem} data-cor="gray">
                 - - Pedidos
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* GRÁFICO: VENDAS POR DIA DA SEMANA & MIX POR SEGMENTO */}
+        <div className={styles.linhaGraficos}>
+          <div className={styles.card}>
+            <div className={styles.cardHeader}>
+              <div className={styles.cardHeaderTitle}>
+                <ChartBarIcon
+                  size={18}
+                  weight="bold"
+                  className={styles.cardHeaderIcon}
+                />
+                <h2>Vendas por dia da semana</h2>
+              </div>
+              <div className={styles.badgesDiasWrapper}>
+                {vendasDiaSemana.diaMaisVendas && (
+                  <span
+                    className={styles.badgeCampeaoVendas}
+                    title="Dia com maior faturamento no período"
+                  >
+                    🏆 Mais Vendido: <strong>{vendasDiaSemana.diaMaisVendas.nomeCompleto}</strong> (
+                    {formatarMoeda(vendasDiaSemana.diaMaisVendas.totalVendido)})
+                  </span>
+                )}
+                {vendasDiaSemana.diaMaisPedidos && (
+                  <span
+                    className={styles.badgeCampeaoPedidos}
+                    title="Dia com maior volume de pedidos no período"
+                  >
+                    📦 Mais Pedidos: <strong>{vendasDiaSemana.diaMaisPedidos.nomeCompleto}</strong> (
+                    {vendasDiaSemana.diaMaisPedidos.quantidadePedidos} ped)
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {carregando ? (
+              <div className={styles.graficoSkeleton} />
+            ) : vendasDiaSemana.dados.length === 0 || vendasDiaSemana.totalVendasSemana === 0 ? (
+              <div className={styles.vazioGrafico}>Sem vendas registradas no período</div>
+            ) : (
+              <ResponsiveContainer width="100%" height={240}>
+                <AreaChart
+                  data={vendasDiaSemana.dados}
+                  margin={{ top: 6, right: 16, left: 0, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="gradDiaSemana" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#1971c2" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#1971c2" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#f1f3f5"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="dia"
+                    tick={{ fontSize: 11, fill: "#868e96" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={(v) => `R$${(v / 1000).toFixed(0)}k`}
+                    tick={{ fontSize: 11, fill: "#868e96" }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={48}
+                  />
+                  <Tooltip content={<TooltipVendasDiaSemana />} />
+                  <Area
+                    type="monotone"
+                    dataKey="totalVendido"
+                    stroke="#1971c2"
+                    strokeWidth={2.5}
+                    fill="url(#gradDiaSemana)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="quantidadePedidos"
+                    stroke="#adb5bd"
+                    strokeWidth={1.5}
+                    fill="none"
+                    strokeDasharray="4 3"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+
+            <div className={styles.legendaGrafico}>
+              <span className={styles.legendaItem} style={{ color: "#1971c2" }}>
+                — Faturamento
+              </span>
+              <span className={styles.legendaItem} data-cor="gray">
+                - - Pedidos
+              </span>
+              <span className={styles.legendaDicaSegmentos}>
+                💡 Passe o mouse em cada dia para ver o % de saída por segmento
               </span>
             </div>
           </div>

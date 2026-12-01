@@ -186,10 +186,22 @@ export default function PrestacaoContas() {
   const [dataFechamento, setDataFechamento] = useState(() =>
     dataFormatadaCalendario(new Date())
   );
-  const [atendimento, setAtendimento] = useState(() => {
-    const diaIndex = new Date().getDay();
-    return DIAS_SEMANA_MAP[diaIndex] || "SEGUNDA";
-  });
+
+  // Dia de atendimento calculado automaticamente a partir da Data de Referência
+  const atendimento = useMemo(() => {
+    if (dataFechamento) {
+      try {
+        const partes = dataFechamento.split("-").map(Number);
+        if (partes.length === 3) {
+          const dt = new Date(partes[0], partes[1] - 1, partes[2]);
+          return DIAS_SEMANA_MAP[dt.getDay()] || "SEGUNDA";
+        }
+      } catch (e) {
+        console.warn("Erro ao calcular dia da semana:", e);
+      }
+    }
+    return DIAS_SEMANA_MAP[new Date().getDay()] || "SEGUNDA";
+  }, [dataFechamento]);
 
   // ── Formas de Pagamento e Clientes ──
   const [formasPagamento, setFormasPagamento] = useState(FORMAS_PADRAO);
@@ -247,17 +259,18 @@ export default function PrestacaoContas() {
   useEffect(() => {
     const carregarIniciais = async () => {
       try {
-        // Carrega usuários / vendedores
+        // Carrega usuários / vendedores apenas com nível de acesso EXTERNO
         try {
           const listaUsuarios = await LerUsuario();
           if (Array.isArray(listaUsuarios) && listaUsuarios.length > 0) {
-            setVendedores(listaUsuarios);
+            const vendedoresExternos = listaUsuarios.filter(
+              (u) => (u.nivelAcesso || "").toUpperCase() === "EXTERNO"
+            );
+            setVendedores(vendedoresExternos);
             const padrao =
-              listaUsuarios.find(
-                (u) =>
-                  (u.nome || "").toUpperCase().includes("EMERSON") ||
-                  (u.nivelAcesso || "").toUpperCase() === "EXTERNO"
-              ) || listaUsuarios[0];
+              vendedoresExternos.find((u) =>
+                (u.nome || "").toUpperCase().includes("EMERSON")
+              ) || vendedoresExternos[0];
 
             if (padrao?.nome) {
               setVendedorSelecionado(padrao.nome.toUpperCase());
@@ -442,21 +455,9 @@ export default function PrestacaoContas() {
     };
   }, [vendedorSelecionado, dataFechamento]);
 
-  // Atualiza a data de fechamento e sincroniza o dia da semana correspondente no atendimento
+  // Atualiza a data de fechamento (o dia da semana em 'atendimento' é derivado automaticamente via useMemo)
   const tratarAlteracaoData = (novaData) => {
     setDataFechamento(novaData);
-    if (novaData) {
-      try {
-        const partes = novaData.split("-").map(Number);
-        if (partes.length === 3) {
-          const dt = new Date(partes[0], partes[1] - 1, partes[2]);
-          const diaNome = DIAS_SEMANA_MAP[dt.getDay()];
-          if (diaNome) setAtendimento(diaNome);
-        }
-      } catch (e) {
-        console.warn("Erro ao calcular dia da semana:", e);
-      }
-    }
   };
 
   /**
@@ -1277,29 +1278,7 @@ export default function PrestacaoContas() {
               </select>
             </div>
 
-            {/* 2. Seleção de Atendimento */}
-            <div className={styles.filtroGrupo}>
-              <label className={styles.filtroLabel}>
-                <Calendar size={14} weight="bold" />
-                Dia de Atendimento:
-              </label>
-              <select
-                className={styles.selectFiltro}
-                value={atendimento}
-                onChange={(e) => setAtendimento(e.target.value)}
-              >
-                <option value="SEGUNDA">Segunda-feira</option>
-                <option value="TERCA">Terça-feira</option>
-                <option value="QUARTA">Quarta-feira</option>
-                <option value="QUINTA">Quinta-feira</option>
-                <option value="SEXTA">Sexta-feira</option>
-                <option value="SABADO">Sábado</option>
-                <option value="DOMINGO">Domingo</option>
-                <option value="TODOS">Todos os dias</option>
-              </select>
-            </div>
-
-            {/* 3. Data de Referência */}
+            {/* 2. Data de Referência */}
             <div className={styles.filtroGrupo}>
               <label className={styles.filtroLabel}>
                 <Calendar size={14} weight="bold" />

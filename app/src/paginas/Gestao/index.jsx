@@ -14,6 +14,9 @@ import {
   CreditCard,
   ChartLineUp,
   UserMinus,
+  Handshake,
+  Receipt,
+  Bell,
 } from "@phosphor-icons/react";
 import styles from "./styles.module.css";
 import Cabecalho from "../../componentes/Cabecalho";
@@ -99,6 +102,30 @@ export default function Gestao() {
             descricao="Frota, capacidade de carga e disponibilidade"
             destino="/veiculos"
             icone={Truck}
+            cor="blue"
+          />
+
+          <MenuButton
+            titulo="Comodatos"
+            descricao="Gestão patrimonial de freezers, chopeiras e termo A4"
+            destino="/comodatos"
+            icone={Handshake}
+            cor="green"
+          />
+
+          <MenuButton
+            titulo="Custos Internos"
+            descricao="Lançamentos e controle de despesas operacionais"
+            destino="/custos-internos"
+            icone={Receipt}
+            cor="orange"
+          />
+
+          <MenuButton
+            titulo="Central de Alertas"
+            descricao="Notificações operacionais, combustíveis e revisões"
+            destino="/alertas"
+            icone={Bell}
             cor="blue"
           />
 

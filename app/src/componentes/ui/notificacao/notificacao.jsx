@@ -7,21 +7,47 @@ export function ToastRadix({ mensagem, duracao = 4000 }) {
   const [open, setOpen] = React.useState(false);
   const { setMensagem } = usarToast();
 
-  // é um useEffect.
-  // Se existir mensagem, seta OPEN como true, da um time de 4000ms e seta OPEN como false e limpa a msg do context
   React.useEffect(() => {
-    if (mensagem) setOpen(true);
+    if (mensagem) {
+      setOpen(true);
 
-    setTimeout(() => {
-      setOpen(false);
-      setMensagem("");
-    }, duracao);
-  }, [mensagem]); //Ouvindo mensagem que vem do parametro
+      const timer = setTimeout(() => {
+        setOpen(false);
+        setMensagem("");
+      }, duracao);
+
+      return () => clearTimeout(timer);
+    }
+  }, [mensagem, duracao, setMensagem]);
+
+  // Garante que o conteúdo renderizado seja sempre uma string válida,
+  // aceitando tanto strings puras quanto objetos ({ tipo, texto }, { mensagem }, Error)
+  const textoExibicao = React.useMemo(() => {
+    if (!mensagem) return "";
+    if (typeof mensagem === "string") return mensagem;
+    if (typeof mensagem === "object") {
+      return (
+        mensagem.texto ||
+        mensagem.mensagem ||
+        mensagem.message ||
+        JSON.stringify(mensagem)
+      );
+    }
+    return String(mensagem);
+  }, [mensagem]);
+
+  const tipo =
+    typeof mensagem === "object" && mensagem !== null ? mensagem.tipo : undefined;
 
   return (
     <Toast.Provider swipeDirection="right">
-      <Toast.Root open={open} onOpenChange={setOpen} className={styles.toast}>
-        <Toast.Description>{mensagem}</Toast.Description>
+      <Toast.Root
+        open={open}
+        onOpenChange={setOpen}
+        className={styles.toast}
+        data-tipo={tipo}
+      >
+        <Toast.Description>{textoExibicao}</Toast.Description>
         <Toast.Close className={styles["toast-close"]}>×</Toast.Close>
       </Toast.Root>
 

@@ -24,6 +24,7 @@ import {
   HandCoins,
   PencilSimple,
   Bank,
+  Barcode,
 } from "@phosphor-icons/react";
 import { concluirCarga } from "../../operadores/API/carga/concluirCarga";
 import { criarFechamento } from "../../operadores/API/AjusteFechamento/criarFechamento";
@@ -33,6 +34,7 @@ import { lerFormaPagamentoExterna } from "../../operadores/API/formaPagamento/le
 import { lerPendencias } from "../../operadores/API/pendencia/lerPendencias";
 import { devolverPedidoExterno } from "../../operadores/API/pedido/devolverPedidoExterno";
 import { buscarPedido } from "../../operadores/API/pedido/buscarPedido";
+import { registrarCustoInterno } from "../../operadores/API/custoInterno/custosInternos";
 import { usarToast } from "../../componentes/Context/toastContext";
 import { ToastRadix } from "../../componentes/ui/notificacao/notificacao";
 import { AlertaRadix } from "../../componentes/ui/alerta/alerta";
@@ -59,6 +61,7 @@ const categorizarFormaPagamento = (nome) => {
     return "cartao";
   }
   if (n.includes("cheque")) return "cheque";
+  if (n.includes("boleto")) return "boleto";
   if (n.includes("vale") || n.includes("prazo") || n.includes("promissoria")) {
     return "vale";
   }
@@ -72,6 +75,23 @@ const categorizarFormaPagamento = (nome) => {
   }
 
   return "dinheiro";
+};
+
+const obterInfoCaminhaoStatus = (ped, isDevolvido) => {
+  const st = String(ped?.status || "").toLowerCase();
+  if (isDevolvido || st === "devolvido") {
+    return { cor: "#c92a2a", titulo: "Devolvido" };
+  }
+  if (st === "entregue") {
+    return { cor: "#2f9e44", titulo: "Entregue no app" };
+  }
+  if (st === "carregado") {
+    return { cor: "#1971c2", titulo: "Em rota / Carregado" };
+  }
+  if (st === "cancelado") {
+    return { cor: "#868e96", titulo: "Cancelado" };
+  }
+  return { cor: "#f59f00", titulo: "Pendente" };
 };
 
 export default function FechamentoCarga() {
@@ -104,6 +124,11 @@ export default function FechamentoCarga() {
   // Filtros e busca de pedidos para cargas com muitos pedidos (até 40+)
   const [buscaPedido, setBuscaPedido] = useState("");
   const [filtroStatusPedido, setFiltroStatusPedido] = useState("todos"); // 'todos' | 'entregues' | 'devolvidos' | 'alterados'
+  const [filtroFormaCard, setFiltroFormaCard] = useState(null); // null | 'dinheiro' | 'pix' | 'cartao' | 'cheque' | 'boleto'
+
+  const alternarFiltroFormaCard = (categoria) => {
+    setFiltroFormaCard((prev) => (prev === categoria ? null : categoria));
+  };
 
   // Estados individuais para calculadora de cédulas
   const [duzentos, setDuzentos] = useState(0);
@@ -218,6 +243,7 @@ export default function FechamentoCarga() {
     let pixPedidos = 0;
     let cartaoPedidos = 0;
     let chequePedidos = 0;
+    let boletoPedidos = 0;
     let valePedidos = 0;
     let totalDevolucoes = 0;
 
@@ -239,6 +265,8 @@ export default function FechamentoCarga() {
           cartaoPedidos += v;
         } else if (cat === "cheque") {
           chequePedidos += v;
+        } else if (cat === "boleto") {
+          boletoPedidos += v;
         } else if (cat === "vale") {
           valePedidos += v;
         } else {
@@ -251,6 +279,7 @@ export default function FechamentoCarga() {
     let ajustesPix = 0;
     let ajustesCartao = 0;
     let ajustesCheque = 0;
+    let ajustesBoleto = 0;
     let ajustesVale = 0;
 
     ajustes.forEach((aj) => {
@@ -267,6 +296,8 @@ export default function FechamentoCarga() {
         ajustesCartao += delta;
       } else if (cat === "cheque") {
         ajustesCheque += delta;
+      } else if (cat === "boleto") {
+        ajustesBoleto += delta;
       } else if (cat === "vale") {
         ajustesVale += delta;
       } else {
@@ -278,8 +309,10 @@ export default function FechamentoCarga() {
     const pixFinal = Math.max(0, pixPedidos + ajustesPix);
     const cartaoFinal = Math.max(0, cartaoPedidos + ajustesCartao);
     const chequeFinal = Math.max(0, chequePedidos + ajustesCheque);
+    const boletoFinal = Math.max(0, boletoPedidos + ajustesBoleto);
     const valeFinal = Math.max(0, valePedidos + ajustesVale);
-    const totalGeral = dinheiroFinal + pixFinal + cartaoFinal + chequeFinal + valeFinal;
+    const totalGeral =
+      dinheiroFinal + pixFinal + cartaoFinal + chequeFinal + boletoFinal + valeFinal;
 
     return {
       dinheiroPedidos,
@@ -294,6 +327,9 @@ export default function FechamentoCarga() {
       cheque: chequePedidos,
       ajustesCheque,
       chequeFinal,
+      boleto: boletoPedidos,
+      ajustesBoleto,
+      boletoFinal,
       vale: valePedidos,
       ajustesVale,
       valeFinal,
@@ -327,6 +363,15 @@ export default function FechamentoCarga() {
         return false;
       }
 
+      // Filtro por forma de pagamento clicada nos cards
+      if (filtroFormaCard) {
+        if (p.statusEntrega === "devolvido") return false;
+        const possuiForma = (p.pagamentos || []).some(
+          (pg) => categorizarFormaPagamento(pg.formaNome) === filtroFormaCard
+        );
+        if (!possuiForma) return false;
+      }
+
       // Filtro por termo de busca
       if (buscaPedido.trim()) {
         const termo = buscaPedido.toLowerCase().trim();
@@ -341,7 +386,7 @@ export default function FechamentoCarga() {
       }
       return true;
     });
-  }, [pedidos, filtroStatusPedido, buscaPedido]);
+  }, [pedidos, filtroStatusPedido, filtroFormaCard, buscaPedido]);
 
   // Contagem de cédulas
   const totalNotas =
@@ -426,7 +471,27 @@ export default function FechamentoCarga() {
     setAjustes((prev) => [novoAjuste, ...prev]);
     setValorAjuste("");
     setDescricaoAjuste("");
-    setMensagem(`Lançamento de ${categoriaAjuste} adicionado com sucesso!`);
+
+    const isAlmoco =
+      String(categoriaAjuste || "")
+        .toUpperCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .includes("ALMOCO") ||
+      String(descricaoAjuste || "")
+        .toUpperCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .includes("ALMOCO");
+
+    if (isAlmoco) {
+      const veiculoNome = carga?.veiculo?.nome || carga?.veiculo?.modelo || "Veículo";
+      setMensagem(
+        `Lançamento de Almoço adicionado! Será registrado em Custos Internos (${veiculoNome}) ao concluir o fechamento.`
+      );
+    } else {
+      setMensagem(`Lançamento de ${categoriaAjuste} adicionado com sucesso!`);
+    }
   };
 
   // Remover Ajuste
@@ -698,6 +763,47 @@ export default function FechamentoCarga() {
       // 2. Conclui a carga na rota de cargas
       await concluirCarga(carga.id, payloadFechamento);
 
+      // 3. Registra custos internos automaticamente para ajustes de Almoço
+      let qtdCustosAlmoco = 0;
+      try {
+        const ajustesAlmoco = (ajustes || []).filter((aj) => {
+          const cat = String(aj.categoria || "")
+            .toUpperCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+          const desc = String(aj.descricao || "")
+            .toUpperCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+          return cat.includes("ALMOCO") || desc.includes("ALMOCO");
+        });
+
+        if (ajustesAlmoco.length > 0) {
+          const veiculoNome = carga.veiculo?.nome || carga.veiculo?.modelo || "Veículo";
+          const veiculoPlaca = carga.veiculo?.placa ? ` (${carga.veiculo.placa})` : "";
+          const veiculoDescricao = `${veiculoNome}${veiculoPlaca}`.trim();
+          const dataCusto = carga.data
+            ? new Date(carga.data).toISOString().slice(0, 10)
+            : new Date().toISOString().slice(0, 10);
+
+          for (const aj of ajustesAlmoco) {
+            const v = Number(aj.valor || 0);
+            if (v > 0) {
+              await registrarCustoInterno({
+                categoria: "ALIMENTACAO",
+                valor: v,
+                data: dataCusto,
+                descricao: veiculoDescricao,
+                observacao: `Ajuste de Almoço no Fechamento da Carga #${carga.id} (Motorista: ${carga.motorista?.nome || "Não informado"})`,
+              });
+              qtdCustosAlmoco++;
+            }
+          }
+        }
+      } catch (errCustoInterno) {
+        console.warn("Aviso ao registrar custo interno de almoço:", errCustoInterno);
+      }
+
       // Limpa os ajustes em memória da carga finalizada
       if (carga?.id) {
         try {
@@ -707,7 +813,11 @@ export default function FechamentoCarga() {
         }
       }
 
-      setMensagem(`Fechamento da Carga #${carga.id} concluído com sucesso!`);
+      setMensagem(
+        qtdCustosAlmoco > 0
+          ? `Fechamento da Carga #${carga.id} concluído com sucesso e custo de alimentação registrado!`
+          : `Fechamento da Carga #${carga.id} concluído com sucesso!`
+      );
 
       // Tenta imprimir comprovante automaticamente
       try {
@@ -846,7 +956,13 @@ export default function FechamentoCarga() {
         {/* CARDS DE TOTAIS POR FORMA DE PAGAMENTO */}
         <div className={styles.gridTotais}>
           {/* DINHEIRO */}
-          <div className={`${styles.cardTotal} ${styles.cardDinheiro}`}>
+          <div
+            className={`${styles.cardTotal} ${styles.cardDinheiro} ${
+              filtroFormaCard === "dinheiro" ? styles.cardTotalAtivo : ""
+            }`}
+            onClick={() => alternarFiltroFormaCard("dinheiro")}
+            title="Clique para filtrar apenas pedidos em Dinheiro"
+          >
             <div className={styles.cardTotalHeader}>
               <span className={styles.cardTotalLabel}>Dinheiro a Entregar</span>
               <div className={styles.cardTotalIcone}>
@@ -861,10 +977,19 @@ export default function FechamentoCarga() {
                   totais.ajustesDinheiro
                 )} aj.)`}
             </span>
+            {filtroFormaCard === "dinheiro" && (
+              <span className={styles.badgeCardAtivo}>Filtrando</span>
+            )}
           </div>
 
           {/* PIX */}
-          <div className={`${styles.cardTotal} ${styles.cardPix}`}>
+          <div
+            className={`${styles.cardTotal} ${styles.cardPix} ${
+              filtroFormaCard === "pix" ? styles.cardTotalAtivo : ""
+            }`}
+            onClick={() => alternarFiltroFormaCard("pix")}
+            title="Clique para filtrar apenas pedidos no PIX"
+          >
             <div className={styles.cardTotalHeader}>
               <span className={styles.cardTotalLabel}>PIX Conferido</span>
               <div className={styles.cardTotalIcone}>
@@ -879,10 +1004,19 @@ export default function FechamentoCarga() {
                   )} aj.)`
                 : "Conferir extrato bancário"}
             </span>
+            {filtroFormaCard === "pix" && (
+              <span className={styles.badgeCardAtivo}>Filtrando</span>
+            )}
           </div>
 
           {/* CARTÕES */}
-          <div className={`${styles.cardTotal} ${styles.cardCartao}`}>
+          <div
+            className={`${styles.cardTotal} ${styles.cardCartao} ${
+              filtroFormaCard === "cartao" ? styles.cardTotalAtivo : ""
+            }`}
+            onClick={() => alternarFiltroFormaCard("cartao")}
+            title="Clique para filtrar apenas pedidos no Cartão"
+          >
             <div className={styles.cardTotalHeader}>
               <span className={styles.cardTotalLabel}>Cartões</span>
               <div className={styles.cardTotalIcone}>
@@ -897,10 +1031,19 @@ export default function FechamentoCarga() {
                   )} aj.)`
                 : "Comprovantes da maquineta"}
             </span>
+            {filtroFormaCard === "cartao" && (
+              <span className={styles.badgeCardAtivo}>Filtrando</span>
+            )}
           </div>
 
           {/* CHEQUES */}
-          <div className={`${styles.cardTotal} ${styles.cardCheque}`}>
+          <div
+            className={`${styles.cardTotal} ${styles.cardCheque} ${
+              filtroFormaCard === "cheque" ? styles.cardTotalAtivo : ""
+            }`}
+            onClick={() => alternarFiltroFormaCard("cheque")}
+            title="Clique para filtrar apenas pedidos em Cheque"
+          >
             <div className={styles.cardTotalHeader}>
               <span className={styles.cardTotalLabel}>Cheques</span>
               <div className={styles.cardTotalIcone}>
@@ -915,10 +1058,46 @@ export default function FechamentoCarga() {
                   )} aj.)`
                 : "Cheques recebidos"}
             </span>
+            {filtroFormaCard === "cheque" && (
+              <span className={styles.badgeCardAtivo}>Filtrando</span>
+            )}
+          </div>
+
+          {/* BOLETOS */}
+          <div
+            className={`${styles.cardTotal} ${styles.cardBoleto} ${
+              filtroFormaCard === "boleto" ? styles.cardTotalAtivo : ""
+            }`}
+            onClick={() => alternarFiltroFormaCard("boleto")}
+            title="Clique para filtrar apenas pedidos em Boleto"
+          >
+            <div className={styles.cardTotalHeader}>
+              <span className={styles.cardTotalLabel}>Boletos</span>
+              <div className={styles.cardTotalIcone}>
+                <Barcode size={18} weight="bold" />
+              </div>
+            </div>
+            <h3 className={styles.cardTotalValor}>{formatarMoeda(totais.boletoFinal)}</h3>
+            <span className={styles.cardTotalSub}>
+              {totais.ajustesBoleto !== 0
+                ? `Pedidos: ${formatarMoeda(totais.boleto)} (${totais.ajustesBoleto > 0 ? "+" : ""}${formatarMoeda(
+                    totais.ajustesBoleto
+                  )} aj.)`
+                : "Boletos faturados"}
+            </span>
+            {filtroFormaCard === "boleto" && (
+              <span className={styles.badgeCardAtivo}>Filtrando</span>
+            )}
           </div>
 
           {/* TOTAL GERAL DA CARGA */}
-          <div className={`${styles.cardTotal} ${styles.cardGeral}`}>
+          <div
+            className={`${styles.cardTotal} ${styles.cardGeral} ${
+              filtroFormaCard === null ? styles.cardTotalAtivo : ""
+            }`}
+            onClick={() => setFiltroFormaCard(null)}
+            title="Clique para exibir todos os pedidos da carga"
+          >
             <div className={styles.cardTotalHeader}>
               <span className={styles.cardTotalLabel}>Total da Carga</span>
               <div className={styles.cardTotalIcone}>
@@ -933,6 +1112,9 @@ export default function FechamentoCarga() {
                 : "sem devoluções"}
               )
             </span>
+            {filtroFormaCard === null && (
+              <span className={styles.badgeCardAtivo}>Todos</span>
+            )}
           </div>
         </div>
 
@@ -991,6 +1173,28 @@ export default function FechamentoCarga() {
                 >
                   Devolvidos ({contagemPedidos.devolvidos})
                 </button>
+                {filtroFormaCard && (
+                  <button
+                    type="button"
+                    className={styles.chipFiltroFormaAtivo}
+                    onClick={() => setFiltroFormaCard(null)}
+                    title="Clique para limpar o filtro por forma de pagamento"
+                  >
+                    <span>
+                      Forma:{" "}
+                      {filtroFormaCard === "dinheiro"
+                        ? "Dinheiro"
+                        : filtroFormaCard === "pix"
+                        ? "PIX"
+                        : filtroFormaCard === "cartao"
+                        ? "Cartões"
+                        : filtroFormaCard === "cheque"
+                        ? "Cheques"
+                        : "Boletos"}
+                    </span>
+                    <X size={13} weight="bold" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -998,6 +1202,7 @@ export default function FechamentoCarga() {
               {pedidosFiltrados.length > 0 ? (
                 pedidosFiltrados.map((ped, index) => {
                   const isDevolvido = ped.statusEntrega === "devolvido";
+                  const infoCaminhao = obterInfoCaminhaoStatus(ped, isDevolvido);
 
                   // Busca pendências abertas deste cliente
                   const clienteIdRef = ped.clienteId || ped.cliente?.id;
@@ -1025,6 +1230,13 @@ export default function FechamentoCarga() {
                         <div className={styles.pedidoInfoEsquerda}>
                           <span className={styles.pedidoPosicao}>{index + 1}.</span>
                           <span
+                            className={styles.iconeStatusCaminhao}
+                            title={infoCaminhao.titulo}
+                            style={{ color: infoCaminhao.cor }}
+                          >
+                            <Truck size={17} weight="fill" />
+                          </span>
+                          <span
                             className={styles.pedidoCliente}
                             title={ped.cliente?.nome || ped.nomeCliente || ""}
                           >
@@ -1034,11 +1246,6 @@ export default function FechamentoCarga() {
                         </div>
 
                         <div className={styles.pedidoInfoDireita}>
-                          {ped.status === "entregue" && !isDevolvido && (
-                            <span className={styles.tagEntregueApp} title="Confirmado pelo aplicativo de entrega">
-                              ✓ Entregue no App
-                            </span>
-                          )}
                           {isDevolvido ? (
                             <span className={styles.tagDevolvido}>
                               ⛔ DEVOLVIDO
@@ -1279,6 +1486,7 @@ export default function FechamentoCarga() {
                   <option value="PIX">⚡ No PIX</option>
                   <option value="Cartão">💳 No Cartão</option>
                   <option value="Cheque">📄 No Cheque</option>
+                  <option value="Boleto">🧾 No Boleto</option>
                 </select>
 
                 <input
@@ -1317,6 +1525,20 @@ export default function FechamentoCarga() {
                         </span>
                         <span className={styles.itemAjusteDetalhe}>
                           {aj.categoria} • Forma: {aj.formaPagamento}
+                          {(String(aj.categoria || "")
+                            .toUpperCase()
+                            .normalize("NFD")
+                            .replace(/[\u0300-\u036f]/g, "")
+                            .includes("ALMOCO") ||
+                            String(aj.descricao || "")
+                              .toUpperCase()
+                              .normalize("NFD")
+                              .replace(/[\u0300-\u036f]/g, "")
+                              .includes("ALMOCO")) && (
+                            <span className={styles.badgeCustoInterno}>
+                              {" "}• Custo Alimentação
+                            </span>
+                          )}
                         </span>
                       </div>
 
@@ -1631,6 +1853,13 @@ export default function FechamentoCarga() {
               <span>Cheques</span>
               <strong style={{ color: "#7048e8" }}>
                 {formatarMoeda(totais.chequeFinal)}
+              </strong>
+            </div>
+
+            <div className={styles.barraAcaoItem}>
+              <span>Boletos</span>
+              <strong style={{ color: "#e67700" }}>
+                {formatarMoeda(totais.boletoFinal)}
               </strong>
             </div>
           </div>

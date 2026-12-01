@@ -1003,6 +1003,195 @@
 }
 
 /* ============================================================
+   KPI & GRÁFICO: VENDAS POR DIA DA SEMANA E SEGMENTOS
+   ============================================================ */
+.badgesDiasWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.badgeCampeaoVendas {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+
+.badgeCampeaoPedidos {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1971c2;
+  background: #e7f5ff;
+  border: 1px solid #d0ebff;
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+
+.legendaDicaSegmentos {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--gray-500);
+  font-style: italic;
+}
+
+/* TOOLTIP COM SEGMENTOS */
+.tooltipDiaSemana {
+  background: #1a1f2e;
+  border-radius: 10px;
+  padding: 12px 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 260px;
+  max-width: 320px;
+  color: var(--white);
+}
+
+.tooltipHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tooltipDiaTitulo {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.tooltipPedidosBadge {
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.15);
+  color: #dee2e6;
+  padding: 2px 7px;
+  border-radius: 12px;
+}
+
+.tooltipValoresGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.tooltipSubLabel {
+  display: block;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 2px;
+}
+
+.tooltipFaturamento {
+  font-size: 15px;
+  font-weight: 800;
+  color: #69db7c;
+}
+
+.tooltipTicket {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.tooltipSegmentosSecao {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.15);
+}
+
+.tooltipSegmentosHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffa94d;
+  margin-bottom: 6px;
+}
+
+.tooltipSegmentosDica {
+  font-size: 10px;
+  font-weight: normal;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.miniBarraEmpilhada {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+  margin-bottom: 8px;
+}
+
+.tooltipListaSegmentos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tooltipItemSegmento {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.tooltipSegmentoNomeWrapper {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.tooltipSegmentoIcone {
+  font-size: 12px;
+}
+
+.tooltipSegmentoNome {
+  font-weight: 500;
+}
+
+.tooltipSegmentoValores {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tooltipSegmentoPercent {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.tooltipSegmentoValor {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.tooltipMaisSegmentos {
+  margin: 4px 0 0;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.4);
+  text-align: right;
+  font-style: italic;
+}
+
+/* ============================================================
    TOP PRODUTOS
    ============================================================ */
 .topProdutoLista {

@@ -23,6 +23,19 @@
   color: #fff;
   font-family: var(--fonte-primaria);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  transition: background-color 0.2s ease;
+}
+
+.toast[data-tipo="erro"] {
+  background-color: #c92a2a;
+}
+
+.toast[data-tipo="sucesso"] {
+  background-color: #2b8a3e;
+}
+
+.toast[data-tipo="alerta"] {
+  background-color: #d97706;
 }
 
 /* Botão fechar */

@@ -118,12 +118,85 @@
   gap: 6px;
   position: relative;
   overflow: hidden;
-  transition: transform 0.15s, box-shadow 0.15s;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s, background-color 0.15s;
 }
 
 .cardTotal:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.07);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+.cardTotalAtivo {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px #1971c2, 0 8px 20px rgba(25, 113, 194, 0.16);
+  background: #f8fbff;
+}
+
+.cardDinheiro.cardTotalAtivo {
+  box-shadow: 0 0 0 2px #2f9e44, 0 8px 20px rgba(47, 158, 68, 0.16);
+  background: #f6fdf7;
+}
+
+.cardPix.cardTotalAtivo {
+  box-shadow: 0 0 0 2px #0ca678, 0 8px 20px rgba(12, 166, 120, 0.16);
+  background: #f3fcf9;
+}
+
+.cardCartao.cardTotalAtivo {
+  box-shadow: 0 0 0 2px #1971c2, 0 8px 20px rgba(25, 113, 194, 0.16);
+  background: #f4f9ff;
+}
+
+.cardCheque.cardTotalAtivo {
+  box-shadow: 0 0 0 2px #7048e8, 0 8px 20px rgba(112, 72, 232, 0.16);
+  background: #f9f7ff;
+}
+
+.cardBoleto.cardTotalAtivo {
+  box-shadow: 0 0 0 2px #e67700, 0 8px 20px rgba(230, 119, 0, 0.16);
+  background: #fffaf2;
+}
+
+.cardGeral.cardTotalAtivo {
+  box-shadow: 0 0 0 2px #7048e8, 0 8px 20px rgba(112, 72, 232, 0.16);
+  background: linear-gradient(135deg, #ffffff 0%, #f3f0ff 100%);
+}
+
+.badgeCardAtivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #1a1f2e;
+  color: #ffffff;
+  width: fit-content;
+  margin-top: 2px;
+}
+
+.chipFiltroFormaAtivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1.5px solid #1971c2;
+  background: #e7f5ff;
+  color: #1864ab;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.chipFiltroFormaAtivo:hover {
+  background: #d0ebff;
 }
 
 .cardTotalHeader {
@@ -195,6 +268,14 @@
 .cardCheque .cardTotalIcone {
   background: #f3f0ff;
   color: #7048e8;
+}
+
+.cardBoleto {
+  border-left: 4px solid #e67700;
+}
+.cardBoleto .cardTotalIcone {
+  background: #fff4e6;
+  color: #e67700;
 }
 
 .cardVale {
@@ -656,18 +737,12 @@
   font-weight: 800;
 }
 
-.tagEntregueApp {
+.iconeStatusCaminhao {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  background: var(--green-light);
-  color: var(--green);
-  border: 1px solid #b2f2bb;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.2s ease, transform 0.15s ease;
 }
 
 /* ── PENDÊNCIAS EM ABERTO DO CLIENTE NO CARD DO PEDIDO (DISCRETO) ── */
@@ -1033,6 +1108,12 @@
 .itemAjusteDetalhe {
   font-size: 11px;
   color: #868e96;
+}
+
+.badgeCustoInterno {
+  color: #e8590c;
+  font-weight: 700;
+  margin-left: 4px;
 }
 
 .itemAjusteValorAcoes {

@@ -18,6 +18,7 @@ import {
   Storefront,
   Barcode,
   CreditCard,
+  Gauge,
 } from "@phosphor-icons/react";
 import MenuButton from "../../componentes/Botao/index";
 import styles from "./styles.module.css";
@@ -176,6 +177,14 @@ export default function Menu() {
                 destino="/cargas"
                 icone={Truck}
                 cor="gray"
+              />
+
+              <MenuButton
+                titulo="Gestão de Frota"
+                descricao="Painel Geral, KM, Abastecimentos e Manutenções"
+                destino="/frota"
+                icone={Gauge}
+                cor="blue"
               />
 
               <MenuButton

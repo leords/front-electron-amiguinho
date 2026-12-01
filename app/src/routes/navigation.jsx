@@ -40,12 +40,25 @@ import Pagamentos from "../paginas/Pagamentos/index.jsx";
 import RelatorioCliente from "../paginas/RelatorioCliente/index.jsx";
 import GestaoDesempenhoClientes from "../paginas/GestaoDesempenhoClientes/index.jsx";
 import GestaoClientesSemCompras from "../paginas/GestaoClientesSemCompras/index.jsx";
+import DashboardFrota from "../paginas/Frota/Dashboard/index.jsx";
+import VeiculosFrota from "../paginas/Frota/Veiculos/index.jsx";
+import MotoristasFrota from "../paginas/Frota/Motoristas/index.jsx";
+import QuilometragemFrota from "../paginas/Frota/Quilometragem/index.jsx";
+import AbastecimentosFrota from "../paginas/Frota/Abastecimentos/index.jsx";
+import ManutencoesFrota from "../paginas/Frota/Manutencoes/index.jsx";
+import VencimentosFrota from "../paginas/Frota/Vencimentos/index.jsx";
+import RelatoriosFrota from "../paginas/Frota/Relatorios/index.jsx";
+import Comodatos from "../paginas/Comodatos/index.jsx";
+import CustosInternos from "../paginas/CustosInternos/index.jsx";
+import CentralAlertas from "../paginas/Alertas/index.jsx";
+import NotificadorAlertasLateral from "../componentes/NotificadorAlertasLateral/index.jsx";
 
 export function Navegador() {
   return (
     <HashRouter>
       <AuthProvedor>
         <ToastProvedor>
+          <NotificadorAlertasLateral />
           <Routes>
             <Route path="/" element={<PaginaLogin />} />
             <Route path="/menu" element={<Menu />} />
@@ -112,6 +125,18 @@ export function Navegador() {
               path="/gestao-clientes-sem-compras"
               element={<GestaoClientesSemCompras />}
             />
+            {/* GESTÃO DE FROTA E CONTROLE INTERNO */}
+            <Route path="/frota" element={<DashboardFrota />} />
+            <Route path="/frota/veiculos" element={<VeiculosFrota />} />
+            <Route path="/frota/motoristas" element={<MotoristasFrota />} />
+            <Route path="/frota/quilometragem" element={<QuilometragemFrota />} />
+            <Route path="/frota/abastecimentos" element={<AbastecimentosFrota />} />
+            <Route path="/frota/manutencoes" element={<ManutencoesFrota />} />
+            <Route path="/frota/vencimentos" element={<VencimentosFrota />} />
+            <Route path="/frota/relatorios" element={<RelatoriosFrota />} />
+            <Route path="/comodatos" element={<Comodatos />} />
+            <Route path="/custos-internos" element={<CustosInternos />} />
+            <Route path="/alertas" element={<CentralAlertas />} />
           </Routes>
         </ToastProvedor>
       </AuthProvedor>
